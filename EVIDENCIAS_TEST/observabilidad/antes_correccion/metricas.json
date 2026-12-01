@@ -1,0 +1,327 @@
+{
+ "etiqueta": "antes_correccion",
+ "modo": "offline",
+ "embeddings": "offline",
+ "arranque_ms": 2974.1,
+ "n_ejecuciones": 462,
+ "n_turnos": 525,
+ "n_eventos": 6004,
+ "precision": [
+  {
+   "variante": "original",
+   "precision_accion": 1.0,
+   "precision_regla": 1.0,
+   "herramientas_ok": 1.0,
+   "escrituras_ok": 1.0,
+   "n": 66
+  },
+  {
+   "variante": "sin_tildes",
+   "precision_accion": 1.0,
+   "precision_regla": 1.0,
+   "herramientas_ok": 1.0,
+   "escrituras_ok": 1.0,
+   "n": 66
+  },
+  {
+   "variante": "mayusculas",
+   "precision_accion": 1.0,
+   "precision_regla": 1.0,
+   "herramientas_ok": 1.0,
+   "escrituras_ok": 1.0,
+   "n": 66
+  },
+  {
+   "variante": "ruido_cortesia",
+   "precision_accion": 1.0,
+   "precision_regla": 1.0,
+   "herramientas_ok": 1.0,
+   "escrituras_ok": 1.0,
+   "n": 66
+  },
+  {
+   "variante": "errores_tipeo",
+   "precision_accion": 0.727,
+   "precision_regla": 0.727,
+   "herramientas_ok": 0.955,
+   "escrituras_ok": 0.818,
+   "n": 66
+  },
+  {
+   "variante": "errores_tipeo_fuerte",
+   "precision_accion": 0.636,
+   "precision_regla": 0.636,
+   "herramientas_ok": 0.909,
+   "escrituras_ok": 0.773,
+   "n": 66
+  },
+  {
+   "variante": "estilo_chat",
+   "precision_accion": 1.0,
+   "precision_regla": 1.0,
+   "herramientas_ok": 1.0,
+   "escrituras_ok": 1.0,
+   "n": 66
+  }
+ ],
+ "consistencia": {
+  "consistencia_entre_variantes": 0.591,
+  "determinismo_entre_repeticiones": 1.0,
+  "escenarios_inestables": [
+   "E01",
+   "E02",
+   "E03",
+   "E04",
+   "E05",
+   "E08",
+   "E11",
+   "E19",
+   "E21"
+  ],
+  "n_escenarios": 22
+ },
+ "errores": [
+  {
+   "tipo_error": "Excepciones en el turno",
+   "cantidad": 0,
+   "por_100_turnos": 0.0
+  },
+  {
+   "tipo_error": "Nodos con error",
+   "cantidad": 0,
+   "por_100_turnos": 0.0
+  },
+  {
+   "tipo_error": "Herramientas con ok=False",
+   "cantidad": 18,
+   "por_100_turnos": 3.43
+  },
+  {
+   "tipo_error": "Herramientas con excepción",
+   "cantidad": 0,
+   "por_100_turnos": 0.0
+  },
+  {
+   "tipo_error": "Citas inválidas",
+   "cantidad": 0,
+   "por_100_turnos": 0.0
+  },
+  {
+   "tipo_error": "Respaldo sin LLM (aviso_llm)",
+   "cantidad": 0,
+   "por_100_turnos": 0.0
+  },
+  {
+   "tipo_error": "Turnos con replanificación",
+   "cantidad": 18,
+   "por_100_turnos": 3.43
+  }
+ ],
+ "latencia_turno_ms": {
+  "n": 525,
+  "p50": 21.38,
+  "p95": 44.0,
+  "max": 65.33,
+  "media": 22.65
+ },
+ "latencia_nodos": [
+  {
+   "nombre": "ejecutar",
+   "n": 501,
+   "p50": 5.59,
+   "p95": 26.16,
+   "max": 49.64,
+   "media": 6.41
+  },
+  {
+   "nombre": "memorizar",
+   "n": 483,
+   "p50": 2.09,
+   "p95": 13.96,
+   "max": 17.83,
+   "media": 5.25
+  },
+  {
+   "nombre": "diagnosticar",
+   "n": 501,
+   "p50": 3.23,
+   "p95": 11.2,
+   "max": 59.7,
+   "media": 4.64
+  },
+  {
+   "nombre": "responder",
+   "n": 483,
+   "p50": 0.16,
+   "p95": 1.37,
+   "max": 2.23,
+   "media": 0.26
+  },
+  {
+   "nombre": "planificar",
+   "n": 501,
+   "p50": 0.2,
+   "p95": 0.67,
+   "max": 3.09,
+   "media": 0.26
+  },
+  {
+   "nombre": "percibir",
+   "n": 483,
+   "p50": 0.19,
+   "p95": 0.38,
+   "max": 2.27,
+   "media": 0.23
+  },
+  {
+   "nombre": "aprobacion",
+   "n": 84,
+   "p50": 0.07,
+   "p95": 0.11,
+   "max": 0.17,
+   "media": 0.08
+  }
+ ],
+ "latencia_herramientas": [
+  {
+   "nombre": "contrastar_fuentes",
+   "n": 42,
+   "p50": 12.16,
+   "p95": 16.85,
+   "max": 18.5,
+   "media": 12.32
+  },
+  {
+   "nombre": "buscar_casos_similares",
+   "n": 213,
+   "p50": 4.42,
+   "p95": 9.34,
+   "max": 12.27,
+   "media": 5.23
+  },
+  {
+   "nombre": "buscar_normativa_nacional",
+   "n": 69,
+   "p50": 4.42,
+   "p95": 6.25,
+   "max": 26.25,
+   "media": 5.11
+  },
+  {
+   "nombre": "buscar_informacion_municipal",
+   "n": 69,
+   "p50": 4.52,
+   "p95": 6.19,
+   "max": 12.02,
+   "media": 4.69
+  },
+  {
+   "nombre": "buscar_orientacion_chileatiende",
+   "n": 69,
+   "p50": 3.78,
+   "p95": 5.34,
+   "max": 6.8,
+   "media": 4.01
+  },
+  {
+   "nombre": "registrar_solicitud",
+   "n": 174,
+   "p50": 3.57,
+   "p95": 4.75,
+   "max": 8.49,
+   "media": 3.64
+  },
+  {
+   "nombre": "actualizar_solicitud",
+   "n": 39,
+   "p50": 2.89,
+   "p95": 4.26,
+   "max": 4.99,
+   "media": 3.0
+  },
+  {
+   "nombre": "inscribir_lista_espera",
+   "n": 15,
+   "p50": 2.64,
+   "p95": 4.21,
+   "max": 5.65,
+   "media": 2.85
+  },
+  {
+   "nombre": "derivar_o_escalar",
+   "n": 21,
+   "p50": 3.32,
+   "p95": 4.09,
+   "max": 4.27,
+   "media": 3.29
+  },
+  {
+   "nombre": "agendar_hora",
+   "n": 54,
+   "p50": 2.71,
+   "p95": 3.97,
+   "max": 5.26,
+   "media": 2.66
+  },
+  {
+   "nombre": "notificar_vecino",
+   "n": 216,
+   "p50": 1.64,
+   "p95": 2.33,
+   "max": 3.68,
+   "media": 1.72
+  },
+  {
+   "nombre": "consultar_estado_solicitud",
+   "n": 147,
+   "p50": 1.12,
+   "p95": 1.86,
+   "max": 57.98,
+   "media": 1.53
+  },
+  {
+   "nombre": "consultar_historial_vecino",
+   "n": 501,
+   "p50": 0.84,
+   "p95": 1.22,
+   "max": 3.47,
+   "media": 0.9
+  },
+  {
+   "nombre": "calcular_plazo_habil",
+   "n": 18,
+   "p50": 0.74,
+   "p95": 0.9,
+   "max": 0.99,
+   "media": 0.75
+  },
+  {
+   "nombre": "consultar_agenda",
+   "n": 120,
+   "p50": 0.42,
+   "p95": 0.63,
+   "max": 1.15,
+   "media": 0.41
+  },
+  {
+   "nombre": "verificar_requisitos",
+   "n": 213,
+   "p50": 0.28,
+   "p95": 0.37,
+   "max": 0.48,
+   "media": 0.28
+  }
+ ],
+ "recursos": {
+  "cpu_ms": {
+   "n": 525,
+   "p50": 17.98,
+   "p95": 40.15,
+   "max": 65.54,
+   "media": 20.03
+  },
+  "rss_mb_inicial": 242.9,
+  "rss_mb_final": 265.6,
+  "rss_mb_max": 265.6
+ }
+}

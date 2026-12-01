@@ -102,7 +102,8 @@ def crear_contenedor(persistencia: str | None = None, runtime_dir: Path | None =
                       persistencia=persistencia, destino_memoria=destino)
 
 
-def crear_agente(contenedor: Contenedor, llm=None, memoria_persistente: bool = False, checkpointer=None):
+def crear_agente(contenedor: Contenedor, llm=None, memoria_persistente: bool = False, checkpointer=None,
+                 callbacks: list | None = None):
     """Arma el agente (orquestador LangGraph) con sus herramientas y su memoria de corto plazo.
 
     memoria_persistente=True guarda las conversaciones en SQLite o PostgreSQL (según el contenedor),
@@ -113,4 +114,4 @@ def crear_agente(contenedor: Contenedor, llm=None, memoria_persistente: bool = F
 
     if checkpointer is None:
         checkpointer = crear_checkpointer(contenedor.destino_memoria if memoria_persistente else None)
-    return AgenteTramites(contenedor, llm=llm, checkpointer=checkpointer)
+    return AgenteTramites(contenedor, llm=llm, checkpointer=checkpointer, callbacks=callbacks)

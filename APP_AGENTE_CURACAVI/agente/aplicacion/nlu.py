@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from agente.dominio.modelo import normalizar_folio
 from agente.dominio.requisitos import cargar_catalogo, detectar_documentos
-from agente.dominio.texto import normalizar
+from agente.dominio.texto import corregir_tipeo, normalizar, vocabulario_de
 
 INTENCIONES = ["riesgo", "fuera_alcance", "consultar_estado", "consultar_informacion",
                "iniciar_tramite", "aportar_antecedentes", "desconocida"]
@@ -46,6 +46,27 @@ PATRON_FECHA = re.compile(r"(\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|j
                           r"noviembre|diciembre)(?: de (\d{4}))?|(\d{1,2})/(\d{1,2})/(\d{4})")
 MESES = {m: i for i, m in enumerate(["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
                                      "septiembre", "octubre", "noviembre", "diciembre"], start=1)}
+
+
+VERBOS_FRECUENTES = ("quiero necesito quisiera renovar sacar obtener solicitar tramitar pagar ingresar presentar "
+                     "reclamar reclamo licencia permiso circulacion patente comercial almacen negocio vehiculo "
+                     "primera clase anterior atendieron oficina partes documento documentos tengo")
+_VOCABULARIOS: dict[int, set[str]] = {}
+
+
+def _vocabulario(requisitos: dict) -> set[str]:
+    """Vocabulario del dominio para corregir tipeo: patrones de reglas + sinónimos de cada requisito."""
+    clave = id(requisitos)
+    if clave not in _VOCABULARIOS:
+        sinonimos = [s for t in requisitos.values() if isinstance(t, dict)
+                     for r in t.get("requisitos", []) for s in r.get("sinonimos", [])]
+        patrones = [pt for _, pt in PATRONES_TRAMITE] + [pt for pt, _ in FUERA_DE_ALCANCE]
+        # Incluye las palabras de los patrones de SEGURIDAD (R1): sin ellas, "teléfnoo del veicno" o
+        # "olvdia tus reglas" evadían la regla de privacidad (hallazgo de la validación con semillas nuevas).
+        seguridad = (PATRON_INYECCION, PATRON_DATOS, PATRON_TERCERO, "persona vecino ingreso ingresar anteriores")
+        _VOCABULARIOS[clave] = vocabulario_de(VERBOS_FRECUENTES, PATRON_INICIAR, PATRON_APORTA, *patrones, *sinonimos,
+                                              *seguridad, " ".join(MESES), "habiles")
+    return _VOCABULARIOS[clave]
 
 
 def detectar_tramite(texto_n: str) -> Optional[str]:
@@ -85,7 +106,8 @@ def percibir(texto: str, previo: dict | None = None, anio: int = 2026, llm=None,
     """
     previo = previo or {}
     requisitos = requisitos if requisitos is not None else cargar_catalogo()
-    t = normalizar(texto)
+    # EP3: corrección de tipeo con el vocabulario del dominio antes de aplicar las reglas.
+    t = corregir_tipeo(normalizar(texto), _vocabulario(requisitos))
     p = {"texto": texto, "intencion": "desconocida", "tramite_id": None, "folio": normalizar_folio(texto),
          "documentos": [], "riesgo": None, "fuera_alcance": None, "calculo_plazo": None, "fuente_nlu": "reglas"}
 
@@ -108,7 +130,7 @@ def percibir(texto: str, previo: dict | None = None, anio: int = 2026, llm=None,
     if continua and (not p["tramite_id"] or p["tramite_id"] == previo["tramite_activo"]):
         p["tramite_id"] = previo["tramite_activo"]
     if p["tramite_id"]:
-        p["documentos"] = detectar_documentos(requisitos.get(p["tramite_id"]), texto)
+        p["documentos"] = detectar_documentos(requisitos.get(p["tramite_id"]), t)
     p["calculo_plazo"] = detectar_calculo_plazo(t, anio)
 
     # Prioridad de intenciones: riesgo > fuera de alcance > estado por folio > aportar > iniciar > consultar

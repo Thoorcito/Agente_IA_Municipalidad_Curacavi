@@ -20,6 +20,7 @@ langgraph-checkpoint-postgres>=3.0,<4
 pypdf>=6.0
 holidays>=0.100
 pandas>=2.2
+psutil>=5.9               # EP3: CPU y memoria por turno (observabilidad)
 python-dotenv>=1.0
 matplotlib>=3.8
 # Interfaz

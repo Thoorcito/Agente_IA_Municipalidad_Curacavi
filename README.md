@@ -10,7 +10,8 @@ terminarlo, aunque el vecino vuelva otro día.
 - **Levantarlo con Docker:** `docker compose up --build` → http://localhost:8501 ([cómo ejecutarlo](#ejecución))
 - **Notebook de Google Colab:** [`DOCUMENTACION/agente_tramites_colab.ipynb`](DOCUMENTACION/agente_tramites_colab.ipynb) —
   [abrir en Colab](https://colab.research.google.com/github/Thoorcito/Agente_IA_Municipalidad_Curacavi/blob/main/DOCUMENTACION/agente_tramites_colab.ipynb)
-- **Informe:** [`DOCUMENTACION/Informe_EP2_ISY0101.docx`](DOCUMENTACION/Informe_EP2_ISY0101.docx) · **Presentación:** [`DOCUMENTACION/Presentacion_EP2_ISY0101.pptx`](DOCUMENTACION/Presentacion_EP2_ISY0101.pptx)
+- **Informe EP3 (observabilidad):** [`DOCUMENTACION/Informe_EP3_ISY0101.docx`](DOCUMENTACION/Informe_EP3_ISY0101.docx) · **Dashboard:** `streamlit run dashboard_observabilidad.py` ([cómo](#ep3--observabilidad-y-trazabilidad))
+- **Informe EP2:** [`DOCUMENTACION/Informe_EP2_ISY0101.docx`](DOCUMENTACION/Informe_EP2_ISY0101.docx) · **Presentación:** [`DOCUMENTACION/Presentacion_EP2_ISY0101.pptx`](DOCUMENTACION/Presentacion_EP2_ISY0101.pptx)
 
 **Integrantes:** Gonzalo Díaz · Jesús Martínez · Felipe Bravo — Docente: Cristian Araya Salazar
 
@@ -95,6 +96,7 @@ Gracias a esto, el mismo agente corre con **PostgreSQL + pgvector en Docker** y 
 ├── APP_AGENTE_CURACAVI/          TODO el código del agente
 │   ├── Dockerfile · requirements.txt · pyproject.toml
 │   ├── app.py                    Arranque de la interfaz Streamlit (vista)
+│   ├── dashboard_observabilidad.py  Dashboard de observabilidad (EP3)
 │   ├── agente/                   Paquete Python con arquitectura hexagonal
 │   │   ├── dominio/              modelo (Solicitud, estados, folio, cupo) · planner (10 reglas) · plazos · requisitos · citas
 │   │   ├── aplicacion/           puertos (interfaces) · orquestador (LangGraph) · nlu · redaccion · resumen
@@ -121,7 +123,8 @@ Gracias a esto, el mismo agente corre con **PostgreSQL + pgvector en Docker** y 
     ├── capturas/                 Pantallas de la aplicación
     ├── diagramas/                Arquitectura completa, hexagonal, grafo, secuencia, estados (PNG)
     ├── pruebas/                  Salida de pytest, imagen de las pruebas y de la cobertura
-    └── evaluaciones/             Resultados de escenarios, recuperación y juez (CSV y gráficos)
+    ├── evaluaciones/             Resultados de escenarios, recuperación y juez (CSV y gráficos)
+    └── observabilidad/           EP3: trazas JSONL, métricas, validación y capturas del dashboard
 ```
 
 ## Ejecución
@@ -336,6 +339,48 @@ usan plantilla en ambos casos, a propósito, para que el folio, la hora y los mo
 
 En ambos modos las citas son válidas: las etiquetas las asigna el código y el validador rechaza cualquier etiqueta
 o ley que no esté en los fragmentos. Si el LLM falla, el panel lo informa («Redacción: plantilla» + motivo).
+
+## EP3 · Observabilidad y trazabilidad
+
+La tercera evaluación instrumenta el agente para **medir** su comportamiento con datos variables, analizar los
+registros de ejecución y corregir lo que esos registros muestran.
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| Trazador JSONL | `agente/adaptadores/salida/observabilidad/trazador.py` | Callback de LangChain inyectado por constructor (`crear_agente(..., callbacks=[...])`): un evento por nodo, herramienta, llamada al LLM y turno (latencia, estado, regla, acción, CPU y memoria). No cambia ninguna decisión |
+| Variantes de datos | `.../observabilidad/variantes.py` | Reescribe los 22 escenarios sin cambiar su significado: sin tildes, mayúsculas, cortesía, estilo chat, errores de tipeo (25 % y 40 % de palabras) |
+| Métricas | `.../observabilidad/metricas.py` | Precisión, consistencia, frecuencia de errores, latencia (p50/p95) y recursos |
+| Ejecución | `scripts/observabilidad.py` | 22 escenarios × 7 variantes × 3 repeticiones = 462 ejecuciones |
+| Dashboard | `dashboard_observabilidad.py` (Streamlit + Altair) | KPIs, antes/después, matriz escenario × variante, latencias, deriva, errores, traza por turno, recursos y registros con LLM |
+
+```bash
+cd APP_AGENTE_CURACAVI
+python -m scripts.observabilidad --offline --etiqueta despues_correccion   # genera EVIDENCIAS_TEST/observabilidad/<etiqueta>/
+streamlit run dashboard_observabilidad.py --server.port 8502                # http://localhost:8502
+# Con Docker:  docker compose exec app python -m scripts.observabilidad --offline
+#              docker compose exec app streamlit run dashboard_observabilidad.py --server.port 8502
+```
+
+Sin `--offline` la misma medición usa el LLM de OpenRouter (consume cuota). `OBS_SEMILLA=<texto>` genera errores de
+tipeo nuevos para validar una corrección con casos no vistos.
+
+**Resultados (modo offline, 462 ejecuciones y 525 turnos por corrida):**
+
+| Métrica | Antes de la corrección | Después |
+|---|---|---|
+| Precisión de decisión (todas las variantes) | 90,9 % | 100 % |
+| Precisión con errores de tipeo (25 % / 40 %) | 72,7 % / 63,6 % | 100 % / 100 % |
+| Validación con 5 semillas de tipeo nuevas (25 % / 40 %) | 68,2 % / 57,3 % | 100 % / 100 % |
+| Regla de privacidad R1 con tipeo (semillas nuevas) | 70 % / 60 % | 100 % |
+| Consistencia entre variantes | 59,1 % | 100 % |
+| Determinismo entre repeticiones | 100 % | 100 % |
+| Excepciones | 0 | 0 |
+| Latencia por turno p50 / p95 (sin LLM) | 21,4 / 44,0 ms | 23,2 / 47,3 ms |
+
+**Corrección aplicada:** `corregir_tipeo` (`agente/dominio/texto.py`) corrige palabras de 5+ letras contra el
+vocabulario del dominio (trámites, documentos, patrones de seguridad y meses) antes de aplicar las reglas
+(`agente/aplicacion/nlu.py`). Pruebas: `tests/test_observabilidad.py`. Evidencias y capturas:
+`EVIDENCIAS_TEST/observabilidad/`.
 
 ## Problemas resueltos durante el desarrollo
 

@@ -253,15 +253,21 @@ class AgenteTramites:
     Normalmente se crea con agente.configuracion.contenedor.crear_agente().
     """
 
-    def __init__(self, contenedor, llm=None, checkpointer=None):
+    def __init__(self, contenedor, llm=None, checkpointer=None, callbacks: list | None = None):
         self.contenedor = contenedor
         self.llm = llm
+        # Observabilidad (EP3): manejadores de eventos (p. ej. TrazadorJSONL) que reciben cada nodo,
+        # herramienta y llamada al LLM. Se inyectan desde afuera; el grafo no sabe que existen.
+        self.callbacks = list(callbacks or [])
         self.herramientas = contenedor.herramientas()
         self.checkpointer = checkpointer or InMemorySaver()   # sin persistencia: solo para pruebas
         self.grafo = construir_grafo(contenedor, self.herramientas, llm).compile(checkpointer=self.checkpointer)
 
     def _config(self, thread_id: str) -> dict:
-        return {"configurable": {"thread_id": thread_id}, "recursion_limit": 40}
+        config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 40}
+        if self.callbacks:
+            config["callbacks"] = self.callbacks
+        return config
 
     def _salida(self, thread_id: str, inicio: float) -> dict:
         snapshot = self.grafo.get_state(self._config(thread_id))
