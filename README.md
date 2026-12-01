@@ -1,12 +1,13 @@
 # Agente de Trámites Municipales — Agente IA con memoria, planificación y RAG
 
-Proyecto de la Evaluación Parcial N°2 de **ISY0101 Ingeniería de Soluciones con IA** (Duoc UC).
+Proyecto de **Ingeniería de Soluciones con IA** (Duoc UC).
 
 Agente de IA que atiende a los vecinos de la **Municipalidad de Curacaví** en sus trámites: revisa sus documentos,
 ingresa la solicitud, agenda la hora, escala los casos con plazo vencido (con aprobación de un funcionario) y
 explica qué dice la ley y qué dice la municipalidad, citando cada fuente según su tipo. Recuerda cada caso hasta
 terminarlo, aunque el vecino vuelva otro día.
 
+- **Observabilidad (EP3):** [ir al apartado de observabilidad con las capturas del dashboard](#observabilidad)
 - **Levantarlo con Docker:** `docker compose up --build` → http://localhost:8501 ([cómo ejecutarlo](#ejecución))
 - **Notebook de Google Colab:** [`DOCUMENTACION/agente_tramites_colab.ipynb`](DOCUMENTACION/agente_tramites_colab.ipynb) —
   [abrir en Colab](https://colab.research.google.com/github/Thoorcito/Agente_IA_Municipalidad_Curacavi/blob/main/DOCUMENTACION/agente_tramites_colab.ipynb)
@@ -398,6 +399,113 @@ vocabulario del dominio (trámites, documentos, patrones de seguridad y meses) a
 | La cuota gratuita de OpenRouter (50 llamadas al día) se agotó en mitad de la evaluación y la caché guardó respuestas sin LLM como si fueran del LLM | La caché guarda el modo de redacción y descarta respuestas de respaldo; la evaluación se detiene al agotarse la cuota y continúa donde quedó |
 | El juez gratuito a veces devolvía el JSON cortado o vacío | Lectura tolerante de los puntajes y nuevo intento de los juicios faltantes en la siguiente ejecución |
 | El modelo gratuito inicial dejó de ser gratuito (404) y el reemplazo, un modelo que razona, gastaba todo el límite de tokens pensando: la respuesta llegaba vacía y el agente usaba el respaldo sin avisar | Modelo configurable solo por `.env` (`LLM_MODEL`), límite de 4000 tokens con razonamiento corto (`LLM_REASONING_EFFORT=low`) y aviso visible en el panel con el motivo cuando no se usa el LLM |
+
+## Observabilidad
+
+Capturas del dashboard (`streamlit run dashboard_observabilidad.py --server.port 8502`) sobre las dos corridas en modo
+offline (sin LLM y con embeddings por hashing), `antes_correccion` y `despues_correccion`: 462 ejecuciones de escenario, 525 turnos y unos 6.000 eventos de
+traza cada una. Todas están en [`EVIDENCIAS_TEST/observabilidad/capturas/`](EVIDENCIAS_TEST/observabilidad/capturas/).
+
+### Vista general: antes vs. después de la corrección
+
+| Antes de la corrección (`antes_correccion`) | Después de la corrección (`despues_correccion`) |
+|---|---|
+| ![KPIs antes de la corrección](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/00_encabezado_kpis_antes.png) | ![KPIs después de la corrección](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/00_encabezado_kpis.png) |
+| Precisión **90,9 %** y consistencia entre variantes **59,1 %**: los errores de tipeo cambian la decisión del agente | Precisión y consistencia **100 %**, 0 excepciones. La latencia p95 por turno pasa de 44,0 a 47,3 ms |
+
+### 1 · Precisión y consistencia
+
+![Precisión por variante de datos, antes vs. después](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/1a_grafico.png)
+
+*Precisión de decisión por variante de datos. Antes (naranjo) solo fallaban las variantes con errores de tipeo
+(72,7 % y 63,6 %); después (azul) las 7 variantes llegan a 100 %.*
+
+| Matriz escenario × variante: antes | Matriz escenario × variante: después |
+|---|---|
+| ![Matriz antes de la corrección](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/antes_matriz.png) | ![Matriz después de la corrección](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/1b_grafico.png) |
+| Los desvíos (naranjo) aparecen solo en `errores_tipeo` y `errores_tipeo_fuerte`, en 9 escenarios: E01, E02, E03, E04, E05, E08, E11, E19 y E21 | Sin desvíos: misma regla y acción en las 7 variantes y en las 3 repeticiones |
+
+![Validación con semillas de tipeo nuevas](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/1a_tabla.png)
+
+*Validación con 5 semillas de tipeo que no se usaron al diseñar la corrección (110 ejecuciones por fila): precisión
+68,2 % / 57,3 % → 100 % y regla de privacidad R1 70 % / 60 % → 100 %. La corrección también funciona con errores de
+tipeo que no se vieron antes.*
+
+### 2 · Latencia
+
+| Latencia por nodo del grafo (p50 / p95) | Latencia por herramienta (p50 / p95) |
+|---|---|
+| ![Latencia por nodo](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/2a_grafico.png) | ![Latencia por herramienta](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/2b_grafico.png) |
+| `ejecutar` es el nodo más lento (p95 25,8 ms), seguido de `memorizar` (16,0 ms) y `diagnosticar` (13,1 ms) | `contrastar_fuentes` (p95 16,3 ms) y `buscar_casos_similares` (12,2 ms) son las más costosas; las búsquedas en un solo índice quedan bajo 6 ms |
+
+![Deriva de buscar_casos_similares](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/2c_grafico.png)
+
+*Deriva: latencia de `buscar_casos_similares` en orden de ejecución (puntos) y su mediana móvil de 25 llamadas (línea).
+La mediana pasa de 3,4 ms a 9,9 ms entre el primer y el último séptimo de la corrida (×2,9), porque la memoria
+episódica (índice `casos_resueltos`) crece con cada caso cerrado y no se depura.*
+
+![Latencia por turno según escenario](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/2d_grafico.png)
+
+*Latencia por turno según escenario. E04 es el más lento: 49,8 ms de mediana, 2,2 veces la mediana general (23,2 ms),
+porque replanifica: `agendar_hora` falla con el cupo tomado y el grafo vuelve a diagnosticar. Los más rápidos son E07 (7,9 ms) y E22 (10,3 ms).*
+
+### 3 · Errores y trazas
+
+| Frecuencia de errores y eventos anómalos | Fallos de herramientas registrados |
+|---|---|
+| ![Frecuencia de errores](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/3a_tabla.png) | ![Fallos de herramientas](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/3b_tabla.png) |
+| 0 excepciones, 0 nodos con error, 0 citas inválidas y 0 respaldos sin LLM. Las 21 herramientas con `ok=False` coinciden con los 21 turnos con replanificación | Los 21 fallos son `agendar_hora` → `cupo_tomado` del escenario E04 (7 variantes × 3 repeticiones): es la condición cambiante que se provoca a propósito, y el agente se recupera replanificando en el 100 % de los casos |
+
+| Desvíos esperado vs. obtenido: antes | Desvíos esperado vs. obtenido: después |
+|---|---|
+| ![Desvíos antes de la corrección](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/antes_desvios.png) | ![Desvíos después de la corrección](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/3c_tabla.png) |
+| Con tipeo, un trámite mal escrito no se reconoce y el agente pide aclaración (R10 en E02, E08 y E21, p. ej. «Quiero renovar el premiso»), o se reconoce el trámite pero no los documentos y aplica R6 (E01, E05 y E19). Son errores silenciosos: ninguno lanzó excepción | Tabla vacía: ningún desvío después de la corrección |
+
+![Traza de un turno](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/3d_tabla.png)
+
+*Traza del primer turno de E01 (variante original, regla R9): cada nodo y herramienta con su hora, estado y latencia,
+de `percibir` a `responder`. La regla, la acción, la CPU y la memoria se registran en el evento de tipo `turno`, que
+cierra la traza.*
+
+### 4 · Recursos
+
+| Memoria residente del proceso | CPU consumida por turno |
+|---|---|
+| ![Memoria del proceso](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/4a_grafico.png) | ![CPU por turno](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/4b_grafico.png) |
+| De 242,0 a 266,4 MB en 525 turnos (+24,4 MB). El salto mayor ocurre en los primeros turnos; después crece de forma gradual y se aplana | p50 20,4 ms y p95 42,8 ms de CPU por turno; ningún turno supera los 70 ms |
+
+![Reparto del tiempo del grafo por nodo](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/4c_grafico.png)
+
+*¿Dónde se va el tiempo del grafo? `ejecutar` (33,6 %), `memorizar` (32,2 %) y `diagnosticar` (27,6 %) suman el 93 %;
+`planificar`, que aplica las 10 reglas, ocupa solo el 1,4 %.*
+
+### 5 · Registros con LLM (EP2)
+
+| Latencia por pregunta según modo de redacción | Correctness y faithfulness del juez |
+|---|---|
+| ![Latencia por pregunta con LLM](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/5a_grafico.png) | ![Correctness y faithfulness](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/5b_grafico.png) |
+| Las respuestas redactadas por el LLM tardan 9,8 s de mediana y 21,9 s como máximo (n = 15); las de plantilla, menos de 0,2 s | 6 de 18 juicios no interpretables (33 %), por eso n = 12. Las barras que no se ven son puntajes 0 (P07 y P18 en ambas métricas, P03 en correctness) |
+
+![Resumen de latencias con y sin LLM](https://raw.githubusercontent.com/Thoorcito/Agente_IA_Municipalidad_Curacavi/main/EVIDENCIAS_TEST/observabilidad/capturas/5a_tabla.png)
+
+*Resumen de latencias de la EP2: sin LLM, un escenario tarda 0,02 s de mediana; con el LLM, 0,19 s de mediana pero hasta
+26,4 s. Una respuesta redactada por el LLM tarda 9,8 s de mediana y el agente LLM puro, 9,6 s: el LLM es más del 99 % de la
+latencia percibida.*
+
+### Lectura de las capturas
+
+- **Los registros mostraron dónde estaba el problema.** Los desvíos solo aparecían con errores de tipeo, y la traza
+  mostró que fallaba la percepción del mensaje (trámite o documento no reconocido), no el planificador. Por eso la
+  corrección (`corregir_tipeo`) se aplicó en `percibir`, antes de las reglas.
+- **Escribir con errores permitía evadir la regla de privacidad R1.** Con las semillas nuevas, mensajes como
+  «¿Me puede dar el teléfnoo del veicno...?» se trataban como consulta de estado (R4) en vez de rechazarse. R1 acertaba
+  solo en el 70 % / 60 % de esos casos; tras agregar el vocabulario de seguridad al corrector, en el 100 %. El costo de
+  la corrección fue bajo: el p95 del nodo `percibir` subió de 0,38 a 2,01 ms.
+- **La corrección se validó con datos no vistos:** 5 semillas de tipeo nuevas dieron 100 % de precisión y de R1.
+- **El único fallo recurrente es controlado:** `agendar_hora` con cupo tomado en E04, que el agente resuelve
+  replanificando.
+- **Hallazgo pendiente:** la deriva de `buscar_casos_similares` (×2,9) no la resuelve el corrector; la memoria
+  episódica necesita un límite o una depuración periódica.
 
 ## Seguridad y privacidad
 
